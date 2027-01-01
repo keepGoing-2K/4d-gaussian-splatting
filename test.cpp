@@ -3,7 +3,8 @@ using namespace std;
 
 int main(int argc, char *agrv[])
 {
-    cout << "Hello, Shenzhen University!" << endl;
+    cout << "Hello, SCAU!" << endl;
     system("pause");
     return 0;
 }
+
