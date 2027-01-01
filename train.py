@@ -38,7 +38,7 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
              gaussian_dim, time_duration, num_pts, num_pts_ratio, rot_4d, force_sh_3d, batch_size):
     
     if dataset.frame_ratio > 1:
-        # 根据采样比例缩小时间范围（你好）
+        # 根据采样比例缩小时间范围
         time_duration = [time_duration[0] / dataset.frame_ratio,  time_duration[1] / dataset.frame_ratio]
 
     first_iter = 0    # 初始化训练的起始迭代次数
