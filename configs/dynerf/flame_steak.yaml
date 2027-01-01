@@ -1,0 +1,82 @@
+# ==================== 4DGS 基础配置 ====================
+
+gaussian_dim: 4               # 高斯维度：4 表示使用四维时空高斯 (x, y, z, t)
+time_duration: [0.0, 10.0]    # 场景时间范围，用于确定高斯时间参数和时间基函数的尺度
+num_pts: 300_000              # 初始化高斯时使用的目标点云数量
+num_pts_ratio: 1.0            # 初始化点云的采样比例，1.0 表示使用全部指定比例的点
+rot_4d: True                  # 是否启用完整四维旋转，使用两个四元数表示时空旋转
+force_sh_3d: False            # 是否强制使用普通 3D SH；False 表示允许使用 4DSH
+batch_size: 4                 # 每次训练迭代使用 4 张图像及其对应相机参数
+exhaust_test: True            # 是否启用更全面的测试评估模式
+
+
+# ==================== ModelParams：数据集与模型配置 ====================
+
+ModelParams:
+  sh_degree: 3                            # 空间球谐函数 SH 的最大阶数
+  source_path: "data/N3V/flame_steak"     # 训练数据集所在路径
+  model_path: "output/N3V/flame_steak"    # 模型权重、日志及渲染结果的保存路径
+  images: "images"                        # 数据集中的图像文件夹名称
+  resolution: 2                           # 图像分辨率缩放系数，2 通常表示宽高缩小为原来的 1/2
+  white_background: False                 # 是否使用白色背景；False 表示默认黑色背景
+  data_device: "cuda"                     # 数据加载使用的计算设备，cuda 表示 GPU
+  eval: True                              # 是否划分训练集与测试集，用于模型评估
+  extension: ".png"                       # 训练图像的文件扩展名
+  num_extra_pts: 0                        # 额外添加的初始化点数量，0 表示不额外添加
+  loaded_pth: ""                          # 已有模型参数文件的加载路径，空字符串表示不指定
+  frame_ratio: 1                          # 帧采样间隔比例，1 表示不额外降低帧采样频率
+  dataloader: True                        # 是否启用 DataLoader 的多进程数据加载
+
+
+# ==================== PipelineParams：渲染管线配置 ====================
+
+PipelineParams:
+  convert_SHs_python: False         # 是否在 Python 中计算 SH/4DSH 颜色；False 表示由 CUDA 计算
+  compute_cov3D_python: False       # 是否在 Python 中计算协方差；False 表示由 CUDA 计算
+  debug: False                      # 是否开启 CUDA 光栅化调试模式
+  env_map_res: 0                    # 环境贴图分辨率，0 表示不使用环境贴图
+  env_optimize_until: 1000000000    # 环境贴图优化的截止迭代次数
+  env_optimize_from: 0              # 环境贴图开始优化的迭代次数
+  eval_shfs_4d: True                # 是否启用 4DSH 时空球谐函数表示颜色
+
+
+# ==================== OptimizationParams：训练与优化配置 ====================
+
+OptimizationParams:
+  iterations: 30_000                       # 总训练迭代次数
+
+  # ---------- 学习率参数 ----------
+  position_lr_init: 0.00016                # 高斯三维空间位置的初始学习率
+  position_t_lr_init: -1.0                 # 时间中心位置的初始学习率；-1 表示采用代码中的默认处理方式
+  position_lr_final: 0.0000016             # 高斯空间位置学习率衰减后的最终值
+  position_lr_delay_mult: 0.01             # 学习率延迟调度的初始倍率参数
+  position_lr_max_steps: 30_000            # 位置学习率调度的总迭代步数
+           
+  feature_lr: 0.0025                       # 高斯 SH/4DSH 颜色特征的学习率
+  opacity_lr: 0.05                         # 高斯不透明度参数的学习率
+  scaling_lr: 0.005                        # 高斯空间尺度及时间尺度参数的学习率
+  rotation_lr: 0.001                       # 高斯旋转四元数参数的学习率
+
+  # ---------- 高斯密度控制参数 ----------
+  percent_dense: 0.01                      # 判断高斯空间尺度大小的比例阈值，用于区分 Clone 和 Split
+  thresh_opa_prune: 0.005                  # 不透明度剪枝阈值，低于该值的高斯可能被删除
+          
+  densification_interval: 100              # 每隔 100 次迭代执行一次增密与剪枝判断
+  opacity_reset_interval: 10000            # 每隔 10000 次迭代重置一次高斯不透明度
+  densify_from_iter: 500                   # 从第 500 次迭代之后开始执行增密
+  densify_until_iter: 15_000               # 在第 15000 次迭代之前执行自适应密度控制
+
+  densify_grad_threshold: 0.0002           # 屏幕空间位置梯度的增密判断阈值
+  densify_grad_t_threshold: 0.0002 / 40    # 时间中心梯度的增密判断阈值，即 0.000005
+
+  densify_until_num_points: -1             # 增密阶段的高斯数量上限；-1 表示不启用该数量限制
+  final_prune_from_iter: -1                # 最终剪枝阶段的起始迭代；-1 通常表示不启用该阶段
+
+  # ---------- 颜色与图像损失 ----------
+  sh_increase_interval: 1000               # 每隔 1000 次迭代尝试提升一次 SH 或时间 SH 阶数
+  lambda_dssim: 0.2                        # DSSIM 损失权重；图像重建损失中 L1 权重为 0.8
+
+  # ---------- 额外正则化损失 ----------
+  lambda_opa_mask: 0.0                     # 不透明度/天空掩码损失权重，0 表示关闭
+  lambda_rigid: 0.0                        # 局部运动刚性正则化损失权重，0 表示关闭
+  lambda_motion: 0.0                       # 高斯运动幅度正则化损失权重，0 表示关闭
